@@ -16,20 +16,24 @@ namespace FlatDialogs
     public sealed class FlatDialogForm : Form
     {
         // 96dpi 기준 레이아웃 값 (px)
-        private const float BaseWidth = 460f;
-        private const float TabWidth = 92f;
-        private const float PadLeft = 26f;      // 탭 오른쪽 끝에서 본문까지
+        private const float MinWidth = 560f;    // 기본(최소) 폭
+        private const float MaxWidth = 820f;    // 긴 글이면 이 폭까지 넓어지고 그 다음은 줄바꿈
+        private const float TabWidth = 46f;
+        private const float PadLeft = 24f;      // 탭 오른쪽 끝에서 본문까지
         private const float PadTop = 18f;
         private const float PadRight = 40f;     // 닫기 버튼 자리
-        private const float PadBottom = 16f;
+        private const float PadEdge = 20f;      // 메시지/버튼 오른쪽 여백
+        private const float PadBottom = 12f;     // 버튼 아래 여백 (Windows 대화상자 기준 약 11px)
+        private const float ButtonEdge = 12f;    // 버튼 오른쪽 여백 (아래 여백과 같게)
         private const float CornerRadius = 14f;
-        private const float NotchTop = 26f;
-        private const float NotchSize = 11f;
-        private const float IconSize = 46f;
+        private const float NotchTop = 22f;
+        private const float NotchSize = 8f;
+        private const float IconSize = 28f;
         private const float ButtonHeight = 32f;
         private const float ButtonMinWidth = 84f;
         private const float ButtonGap = 8f;
-        private const float MinHeight = 132f;
+        private const float ButtonTopGap = 20f; // 본문과 버튼 줄 사이 최소 간격
+        private const float MinHeight = 140f;
 
         private readonly DialogKind _kind;
         private readonly KindColors _colors;
@@ -107,8 +111,14 @@ namespace FlatDialogs
                 var c = Palette.DwmBorder;
                 TrySetDwmAttribute(Handle, DWMWA_BORDER_COLOR, c.R | (c.G << 8) | (c.B << 16));
             }
+        }
 
+        protected override void OnLoad(EventArgs e)
+        {
+            // WM_CREATE(OnHandleCreated) 안에서 크기를 정하면 WinForms가 기본 테두리/제목줄 크기를
+            // 더해 창이 39px 커지고 버튼이 아래에서 떠 버림 → 창이 다 만들어진 뒤 배치
             Relayout();
+            base.OnLoad(e);
         }
 
         protected override void OnDpiChanged(DpiChangedEventArgs e)
@@ -123,17 +133,23 @@ namespace FlatDialogs
             float s = _scale;
 
             _labelFont?.Dispose(); _titleFont?.Dispose(); _messageFont?.Dispose();
-            _labelFont = FontProvider.Create(11.5f * s, FontStyle.Bold);
+            _labelFont = FontProvider.Create(14f * s, FontStyle.Bold);
             _titleFont = FontProvider.Create(15.5f * s, FontStyle.Bold);
             _messageFont = FontProvider.Create(14f * s, FontStyle.Regular);
 
-            int width = (int)Math.Round(BaseWidth * s);
             float left = (TabWidth + PadLeft) * s;
-            float textWidth = width - left - PadRight * s;
             float y = PadTop * s;
+            int width, height;
 
             using (var g = CreateGraphics())
             {
+                // 폭: 가장 긴 줄이 들어가도록 MinWidth~MaxWidth 사이에서 결정
+                float longest = TextPainter.MeasureLine(g, _title, _titleFont) + (PadRight - PadEdge) * s;
+                foreach (var line in _message.Replace("\r\n", "\n").Split('\n'))
+                    longest = Math.Max(longest, TextPainter.MeasureLine(g, line, _messageFont));
+                width = (int)Math.Round(Math.Min(Math.Max(left + longest + PadEdge * s + 2f * s, MinWidth * s), MaxWidth * s));
+
+                float textWidth = width - left - PadRight * s;
                 var labelSize = TextPainter.Measure(g, DialogStrings.LabelOf(_kind), _labelFont, (int)textWidth);
                 _labelRect = new RectangleF(left, y, textWidth, labelSize.Height);
                 y += labelSize.Height + 1f * s;
@@ -143,14 +159,16 @@ namespace FlatDialogs
                 y += titleSize.Height + 4f * s;
 
                 // 메시지는 닫기 버튼 아래이므로 오른쪽 여백을 좁힘
-                float msgWidth = width - left - 20f * s;
+                float msgWidth = width - left - PadEdge * s;
                 var msgSize = TextPainter.Measure(g, _message, _messageFont, (int)msgWidth);
                 _messageRect = new RectangleF(left, y, msgWidth, msgSize.Height);
-                y += msgSize.Height + 16f * s;
+                y += msgSize.Height;
 
-                // 버튼: 오른쪽 정렬, 첫 번째(강조) 버튼이 가장 왼쪽
+                // 버튼: 오른쪽 아래 고정, 첫 번째(강조) 버튼이 가장 왼쪽
                 float bh = ButtonHeight * s;
-                float x = width - 20f * s;
+                height = (int)Math.Ceiling(Math.Max(y + (ButtonTopGap + ButtonHeight + PadBottom) * s, MinHeight * s));
+                float by = height - PadBottom * s - bh;
+                float x = width - ButtonEdge * s;
                 var widths = new float[_buttons.Count];
                 using (var bf = FontProvider.Create(13.5f * s, FontStyle.Bold))
                 {
@@ -162,14 +180,13 @@ namespace FlatDialogs
                     x -= widths[i];
                     var b = _buttons[i];
                     b.UiScale = s;
-                    b.Bounds = Rectangle.Round(new RectangleF(x, y, widths[i], bh + 3f * s));
+                    b.Bounds = Rectangle.Round(new RectangleF(x, by, widths[i], bh + 3f * s));
                     x -= ButtonGap * s;
                 }
-                y += bh + PadBottom * s;
             }
 
-            int height = (int)Math.Ceiling(Math.Max(y, MinHeight * s));
-            ClientSize = new Size(width, height);
+            // 테두리 없는 창이므로 창 크기 = 클라이언트 크기 (ClientSize는 테두리 보정이 끼어들 수 있음)
+            Size = new Size(width, height);
 
             int cs = (int)Math.Round(24f * s);
             _close.UiScale = s;
