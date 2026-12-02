@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Drawing.Text;
 using System.Media;
 using System.Windows.Forms;
 using static FlatDialogs.NativeMethods;
@@ -134,21 +133,18 @@ namespace FlatDialogs
             float y = PadTop * s;
 
             using (var g = CreateGraphics())
-            using (var sf = TextFormat())
             {
-                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-
-                var labelSize = g.MeasureString(DialogStrings.LabelOf(_kind), _labelFont, (int)textWidth, sf);
+                var labelSize = TextPainter.Measure(g, DialogStrings.LabelOf(_kind), _labelFont, (int)textWidth);
                 _labelRect = new RectangleF(left, y, textWidth, labelSize.Height);
                 y += labelSize.Height + 1f * s;
 
-                var titleSize = g.MeasureString(_title, _titleFont, (int)textWidth, sf);
+                var titleSize = TextPainter.Measure(g, _title, _titleFont, (int)textWidth);
                 _titleRect = new RectangleF(left, y, textWidth, titleSize.Height);
                 y += titleSize.Height + 4f * s;
 
                 // 메시지는 닫기 버튼 아래이므로 오른쪽 여백을 좁힘
                 float msgWidth = width - left - 20f * s;
-                var msgSize = g.MeasureString(_message, _messageFont, (int)msgWidth, sf);
+                var msgSize = TextPainter.Measure(g, _message, _messageFont, (int)msgWidth);
                 _messageRect = new RectangleF(left, y, msgWidth, msgSize.Height);
                 y += msgSize.Height + 16f * s;
 
@@ -159,7 +155,7 @@ namespace FlatDialogs
                 using (var bf = FontProvider.Create(13.5f * s, FontStyle.Bold))
                 {
                     for (int i = 0; i < _buttons.Count; i++)
-                        widths[i] = Math.Max(ButtonMinWidth * s, g.MeasureString(_buttons[i].Text, bf).Width + 28f * s);
+                        widths[i] = Math.Max(ButtonMinWidth * s, TextPainter.MeasureLine(g, _buttons[i].Text, bf) + 28f * s);
                 }
                 for (int i = _buttons.Count - 1; i >= 0; i--)
                 {
@@ -250,7 +246,6 @@ namespace FlatDialogs
             float s = _scale;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
             var client = new RectangleF(0, 0, ClientSize.Width, ClientSize.Height);
             float radius = _dwmRounded ? 0f : CornerRadius * s;   // Win11은 DWM이 자름
@@ -302,15 +297,9 @@ namespace FlatDialogs
             IconPainter.Draw(g, _kind, iconRect, Color.White, _colors.Bottom);
 
             // 5) 글자
-            using (var sf = TextFormat())
-            {
-                using (var lb = new SolidBrush(_colors.Label))
-                    g.DrawString(DialogStrings.LabelOf(_kind), _labelFont, lb, _labelRect, sf);
-                using (var tb = new SolidBrush(Palette.Title))
-                    g.DrawString(_title, _titleFont, tb, _titleRect, sf);
-                using (var mb = new SolidBrush(Palette.Message))
-                    g.DrawString(_message, _messageFont, mb, _messageRect, sf);
-            }
+            TextPainter.DrawWrapped(g, DialogStrings.LabelOf(_kind), _labelFont, _labelRect, _colors.Label);
+            TextPainter.DrawWrapped(g, _title, _titleFont, _titleRect, Palette.Title);
+            TextPainter.DrawWrapped(g, _message, _messageFont, _messageRect, Palette.Message);
 
             // 6) 테두리 + 안쪽 위 하이라이트
             if (!_dwmRounded)
@@ -325,9 +314,6 @@ namespace FlatDialogs
         }
 
         // ------------------------------------------------------------------ 도우미
-
-        private static StringFormat TextFormat() =>
-            new StringFormat(StringFormat.GenericDefault) { Trimming = StringTrimming.None };
 
         private struct ButtonSpec
         {

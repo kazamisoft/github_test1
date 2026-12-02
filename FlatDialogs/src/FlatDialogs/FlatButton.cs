@@ -2,7 +2,6 @@ using System;
 using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Drawing.Text;
 using System.Windows.Forms;
 
 namespace FlatDialogs
@@ -106,7 +105,6 @@ namespace FlatDialogs
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
             if (Style == ButtonStyle.Close)
             {
@@ -171,21 +169,18 @@ namespace FlatDialogs
                         g.DrawPath(pen, fp);
                 }
 
-                // 글자
+                // 글자 (엠보스: 흰 글자는 아래로 어두운 그림자, 노랑 위 어두운 글자는 밝은 그림자)
                 var textColor = primary ? Accent.OnAccent : Palette.ButtonText;
                 using (var font = FontProvider.Create(13.5f * s, primary ? FontStyle.Bold : FontStyle.Regular))
-                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
                 {
                     if (primary)
                     {
-                        // 글자 엠보스: 흰 글자는 아래로 어두운 그림자, 노랑 위 어두운 글자는 밝은 그림자
-                        var embossColor = Accent.OnAccent.GetBrightness() > 0.5f
-                            ? Color.FromArgb(60, 0, 0, 0) : Color.FromArgb(100, 255, 255, 255);
-                        using (var eb = new SolidBrush(embossColor))
-                            g.DrawString(Text, font, eb, new RectangleF(rect.X, rect.Y + 1f * s, rect.Width, rect.Height), sf);
+                        var emboss = Accent.OnAccent.GetBrightness() > 0.5f
+                            ? Shapes.Lerp(Accent.Bottom, Color.Black, 0.30f)
+                            : Shapes.Lerp(Accent.Top, Color.White, 0.45f);
+                        TextPainter.DrawCentered(g, Text, font, new RectangleF(rect.X, rect.Y + 1f * s, rect.Width, rect.Height), emboss);
                     }
-                    using (var tb = new SolidBrush(textColor))
-                        g.DrawString(Text, font, tb, rect, sf);
+                    TextPainter.DrawCentered(g, Text, font, rect, textColor);
                 }
             }
         }

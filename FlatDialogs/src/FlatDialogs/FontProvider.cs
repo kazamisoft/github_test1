@@ -12,8 +12,9 @@ namespace FlatDialogs
     /// ③ 맑은 고딕 ④ 시스템 메시지박스 글꼴.
     /// </summary>
     /// <remarks>
-    /// 개인 글꼴(PrivateFontCollection)은 GDI+에서만 보이므로, 이 라이브러리는 모든 글자를
-    /// Graphics.DrawString(GDI+)으로 그립니다. Label/TextRenderer(GDI)는 쓰지 않습니다.
+    /// 앱과 함께 배포한 TTF는 두 곳에 등록합니다.
+    /// GDI+용 PrivateFontCollection(Font 객체 생성)과 GDI용 AddFontResourceEx(FR_PRIVATE, TextRenderer의 ClearType 출력).
+    /// 둘 다 이 프로세스 안에서만 보이며 PC에 설치되지 않습니다.
     /// GDI+는 CFF 기반 .otf를 읽지 못하므로 반드시 .ttf를 사용하세요.
     /// </remarks>
     public static class FontProvider
@@ -72,7 +73,11 @@ namespace FlatDialogs
                     if (files.Length > 0)
                     {
                         _private = new PrivateFontCollection();
-                        foreach (var file in files) _private.AddFontFile(file);
+                        foreach (var file in files)
+                        {
+                            _private.AddFontFile(file);                                   // GDI+
+                            NativeMethods.AddFontResourceEx(file, NativeMethods.FR_PRIVATE, IntPtr.Zero); // GDI
+                        }
 
                         var fam = _private.Families.FirstOrDefault(f =>
                                       string.Equals(f.Name, PreferredFamily, StringComparison.OrdinalIgnoreCase))

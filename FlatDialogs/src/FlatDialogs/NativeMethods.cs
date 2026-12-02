@@ -68,6 +68,12 @@ namespace FlatDialogs
         [DllImport("gdi32.dll")]
         public static extern bool DeleteObject(IntPtr hObject);
 
+        public const uint FR_PRIVATE = 0x10;
+
+        /// <summary>이 프로세스에서만 보이는 GDI 글꼴 등록 (TextRenderer용).</summary>
+        [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
+        public static extern int AddFontResourceEx(string lpszFilename, uint fl, IntPtr pdv);
+
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 

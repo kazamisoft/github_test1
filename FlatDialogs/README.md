@@ -37,8 +37,19 @@ dotnet run --project FlatDialogs/samples/FlatDialogs.Demo
 찾는 순서: PC에 설치된 Pretendard, 실행 폴더 `Fonts\Pretendard*.ttf`, 맑은 고딕.
 배포용 TTF는 `src/FlatDialogs/Fonts/`에 넣으면 출력 폴더로 복사됩니다. 자세한 내용은 그 폴더의 README를 참고하세요.
 
-개인 글꼴은 GDI+에서만 보이기 때문에, 모든 글자를 `Graphics.DrawString`으로 그립니다.
-Label 등 GDI 기반 컨트롤은 쓰지 않습니다.
+배포한 TTF는 GDI+(`PrivateFontCollection`)와 GDI(`AddFontResourceEx`, `FR_PRIVATE`) 양쪽에 등록됩니다.
+둘 다 이 프로세스 안에서만 보이고 PC에 설치되지는 않습니다.
+
+## 글자 렌더링 (ClearType)
+
+기본값은 `TextRenderer`(GDI) 출력입니다. Windows 기본 컨트롤과 같은 선명한 ClearType으로 그려집니다.
+
+```csharp
+FlatDialog.TextRendering = TextRenderMode.Gdi;     // 기본값, ClearType
+FlatDialog.TextRendering = TextRenderMode.GdiPlus; // GDI+ ClearTypeGridFit
+```
+
+시스템에서 ClearType을 꺼두었다면(제어판의 ClearType 텍스트 조정) 두 방식 모두 회색 안티앨리어싱으로 나옵니다.
 
 ## 구조
 
@@ -50,6 +61,7 @@ Label 등 GDI 기반 컨트롤은 쓰지 않습니다.
 | `ShadowForm.cs` | 뒤에 붙는 레이어드 그림자 창, Win10 모서리 계단 현상 보정 |
 | `IconPainter.cs` | 벡터 아이콘 (i, ?, ×, !) |
 | `FontProvider.cs` | Pretendard 탐색과 로드, 대체 글꼴 |
+| `TextPainter.cs` | 글자 측정과 그리기 (GDI ClearType 또는 GDI+) |
 | `Palette.cs`, `Shapes.cs`, `NativeMethods.cs` | 색상, 도형 도우미, Win32/DWM 호출 |
 
 ## OS별 동작
